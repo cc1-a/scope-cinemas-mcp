@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { GITHUB_REPO_URL } from '../data/agents';
-import { CloseIcon, MenuIcon, PebbleFlowerLogo } from './Icons';
+import { GITHUB_REPO_URL, SYNCRAVIX_URL } from '../data/agents';
+import { CloseIcon, MenuIcon, PebbleFlowerLogo, SyncravixWordmark } from './Icons';
 
 export type ModalTab = 'connect' | 'prompt' | 'windows' | 'skill';
 
@@ -58,18 +58,30 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenMcpModal }) => {
   return (
     <header className={`pebble-nav ${scrolled ? 'pebble-nav--scrolled' : ''}`}>
       <div className="pebble-nav__inner">
-        <a
-          href="#hero"
-          className="pebble-brand"
-          onClick={(e) => {
-            e.preventDefault();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            setMobileOpen(false);
-          }}
-        >
-          <PebbleFlowerLogo size={22} />
-          <span className="pebble-brand__name">ScopeMCP</span>
-        </a>
+        <div className="pebble-brand-group">
+          <a
+            href="#hero"
+            className="pebble-brand"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              setMobileOpen(false);
+            }}
+          >
+            <PebbleFlowerLogo size={22} />
+            <span className="pebble-brand__name">ScopeMCP</span>
+          </a>
+          <a
+            href={SYNCRAVIX_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="pebble-brand__by"
+            aria-label="ScopeMCP by Syncravix"
+          >
+            <span className="pebble-brand__by-label">by</span>
+            <SyncravixWordmark />
+          </a>
+        </div>
 
         <nav className="pebble-nav__pill" aria-label="Primary">
           {NAV_LINKS.map((item) =>

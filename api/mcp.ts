@@ -18,7 +18,7 @@ function setCorsHeaders(res: ServerResponse): void {
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version',
+    'Content-Type, Accept, Authorization, Mcp-Session-Id, Mcp-Protocol-Version',
   );
   res.setHeader('Access-Control-Expose-Headers', 'Mcp-Session-Id');
 }
@@ -152,6 +152,16 @@ export function createMcpHttpHandler(
       }
       parsedBody = parsed.body;
     }
+
+    // Normalize Accept header and strip stale session IDs for stateless Streamable HTTP compatibility.
+    const rawAccept = getHeader(req, 'accept');
+    const acceptLower = rawAccept.toLowerCase();
+    if (!acceptLower.includes('application/json') || !acceptLower.includes('text/event-stream')) {
+      req.headers.accept = 'application/json, text/event-stream';
+    } else if (rawAccept !== acceptLower) {
+      req.headers.accept = acceptLower;
+    }
+    delete req.headers['mcp-session-id'];
 
     const server = createServer(service);
     const transport = new StreamableHTTPServerTransport({

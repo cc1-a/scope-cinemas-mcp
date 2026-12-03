@@ -17,6 +17,9 @@ export interface AgentCharacter {
 export const GITHUB_REPO_URL = 'https://github.com/cc1-a/scope-cinemas-mcp';
 export const GITHUB_SKILL_URL = 'https://github.com/cc1-a/scope-cinemas-mcp/blob/main/SKILL.md';
 export const FALLBACK_MCP_URL = 'https://scope-cinemas-mcp.vercel.app/mcp';
+export const SYNCRAVIX_URL = 'https://www.syncravix.com/';
+export const SYNCRAVIX_TAGLINE = 'AI assistants for repetitive employee work.';
+export const SYNCRAVIX_EMAIL = 'syncravix@gmail.com';
 
 export const READY_PROMPT = `You have access to the read-only "scope-cinemas" MCP tools (list_movies, get_movie_showtimes, check_showtime_seats, check_movie_availability, find_available_shows).
 
@@ -50,10 +53,12 @@ export const WINDOWS_CONFIG_JSON = `{
 
 export const SKILL_MD_CONTENT = `---
 name: scope-cinemas-mcp
-description: Read-only Scope Cinemas (Sri Lanka) seat-checker skill. Check live movie listings, showtimes, sold-out vs open seat counts, LKR ticket pricing, and contiguous adjacent seats via ScopeMCP, and always return the direct scopecinemas.com booking link.
+description: Read-only Scope Cinemas (Sri Lanka) seat-checker skill by Syncravix. Check live movie listings, showtimes, sold-out vs open seat counts, LKR ticket pricing, and contiguous adjacent seats via ScopeMCP, and always return the direct scopecinemas.com booking link.
 ---
 
 # Scope Cinemas Seat-Checker MCP (\`scope-cinemas-mcp\`)
+
+Built by **[Syncravix](https://www.syncravix.com/)** — *AI assistants for repetitive employee work.* (\`syncravix@gmail.com\`)
 
 Use this skill whenever a user asks what is playing at **Scope Cinemas** (Sri Lanka — e.g., Colombo City Centre / CCC, Havelock City Mall / HCM, Liberty by Scope Colpetty, Kiribathgoda), whether a show is sold out, how many seats are left, whether adjacent/together seats exist, or how much tickets cost in LKR.
 
@@ -94,9 +99,46 @@ Use this skill whenever a user asks what is playing at **Scope Cinemas** (Sri La
 
 ## Remote \`/mcp\` Endpoint Setup (Streamable HTTP)
 
-Point any remote-capable MCP client (Claude, ChatGPT, Cursor, Antigravity) at the hosted stateless Streamable HTTP endpoint:
+Endpoint URL: \`https://scope-cinemas-mcp.vercel.app/mcp\`
 
-- Endpoint URL: \`https://scope-cinemas-mcp.vercel.app/mcp\`
+Each MCP client uses a slightly different key for remote HTTP servers (\`serverUrl\` vs \`mcp-remote\` vs \`url\` vs \`httpUrl\`):
+
+### Antigravity (\`mcp_config.json\`)
+
+Antigravity requires \`"serverUrl"\` (not \`"url"\`):
+
+\`\`\`json
+{
+  "mcpServers": {
+    "scope-cinemas": {
+      "serverUrl": "https://scope-cinemas-mcp.vercel.app/mcp"
+    }
+  }
+}
+\`\`\`
+
+### Claude Desktop (\`claude_desktop_config.json\`) & Claude Web
+
+Claude Desktop uses \`mcp-remote\` over stdio (\`%APPDATA%\\Claude\\claude_desktop_config.json\` on Windows, \`~/Library/Application Support/Claude/claude_desktop_config.json\` on macOS):
+
+\`\`\`json
+{
+  "mcpServers": {
+    "scope-cinemas": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://scope-cinemas-mcp.vercel.app/mcp"
+      ]
+    }
+  }
+}
+\`\`\`
+
+For **Claude Web / Pro**, go to **Settings → Connectors → Add custom connector** and paste \`https://scope-cinemas-mcp.vercel.app/mcp\`.
+
+### Cursor (\`.cursor/mcp.json\`)
 
 \`\`\`json
 {
@@ -107,6 +149,41 @@ Point any remote-capable MCP client (Claude, ChatGPT, Cursor, Antigravity) at th
   }
 }
 \`\`\`
+
+### Claude Code (CLI)
+
+\`\`\`bash
+claude mcp add --transport http scope-cinemas https://scope-cinemas-mcp.vercel.app/mcp
+\`\`\`
+
+### VS Code (\`.vscode/mcp.json\`)
+
+\`\`\`json
+{
+  "servers": {
+    "scope-cinemas": {
+      "type": "http",
+      "url": "https://scope-cinemas-mcp.vercel.app/mcp"
+    }
+  }
+}
+\`\`\`
+
+### Gemini CLI (\`~/.gemini/settings.json\`)
+
+\`\`\`json
+{
+  "mcpServers": {
+    "scope-cinemas": {
+      "httpUrl": "https://scope-cinemas-mcp.vercel.app/mcp"
+    }
+  }
+}
+\`\`\`
+
+### ChatGPT
+
+Enable **Developer Mode** in **Settings → Apps & Connectors → Create**, and enter \`https://scope-cinemas-mcp.vercel.app/mcp\` as the MCP Server URL.
 
 ## Local Stdio Setup
 

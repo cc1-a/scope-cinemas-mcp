@@ -21,6 +21,13 @@ export const PebbleFlowerLogo: React.FC<{ size?: number }> = ({ size = 22 }) => 
   </svg>
 );
 
+export const SyncravixWordmark: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <span className={`syncravix-wordmark ${className}`.trim()}>
+    <span className="syncravix-wordmark__sync">Sync</span>
+    <span className="syncravix-wordmark__ravix">ravix</span>
+  </span>
+);
+
 export const SlackIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <path

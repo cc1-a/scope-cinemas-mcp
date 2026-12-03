@@ -605,7 +605,7 @@ export class AvailabilityService {
   private async resolveMovie(
     slugOrQuery: string,
     forceRefresh = false,
-  ): Promise<{ slug: string; movie?: MovieSummary }> {
+  ): Promise<{ slug: string; movie?: MovieSummary; prefetchedShowtimes?: MovieShowtimesData }> {
     const trimmed = slugOrQuery.trim();
     if (!trimmed) {
       throw new Error('slugOrQuery must be a non-empty movie title or slug.');
@@ -627,17 +627,33 @@ export class AvailabilityService {
       return { slug: bestMovie.slug, movie: bestMovie };
     }
 
-    // Fallback: if caller provided an exact slug-like string, try it directly
+    // Fallback: if caller provided an exact slug-like string, only accept it if it actually has sessions.
     if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(trimmed)) {
-      return { slug: trimmed.toLowerCase() };
+      const candidateSlug = trimmed.toLowerCase();
+      try {
+        const showtimes = await this.getCachedShowtimes(candidateSlug, forceRefresh);
+        if (showtimes.sessions.length > 0) {
+          return { slug: candidateSlug, prefetchedShowtimes: showtimes };
+        }
+      } catch {
+        // Fall through to helpful Now Showing error below
+      }
     }
 
-    const availableTitles = movies
-      .slice(0, 10)
-      .map((m) => `${m.title} (${m.slug})`)
-      .join(', ');
+    const nowShowing = movies.filter((m) => m.status === 'now_showing');
+    const listedMovies = (nowShowing.length > 0 ? nowShowing : movies).slice(0, 12);
+    const availableList = listedMovies
+      .map(
+        (m) =>
+          `${m.title} (slug: "${m.slug}", ${m.showtimesUrl || buildBookingUrl(m.slug)})`,
+      )
+      .join('; ');
     throw new Error(
-      `No movie matched "${slugOrQuery}".${availableTitles ? ` Currently listed: ${availableTitles}` : ''}`,
+      `"${trimmed}" is not currently screening at Scope Cinemas.${
+        availableList
+          ? ` Currently showing: ${availableList}`
+          : ' No movies are currently listed.'
+      }`,
     );
   }
 
@@ -700,8 +716,12 @@ export class AvailabilityService {
   ): Promise<GetMovieShowtimesResult> {
     const forceRefresh = options.forceRefresh === true;
     const includeClosed = options.includeClosed === true;
-    const { slug, movie } = await this.resolveMovie(options.slugOrQuery, forceRefresh);
-    const data = await this.getCachedShowtimes(slug, forceRefresh);
+    const { slug, movie, prefetchedShowtimes } = await this.resolveMovie(
+      options.slugOrQuery,
+      forceRefresh,
+    );
+    const data =
+      prefetchedShowtimes ?? (await this.getCachedShowtimes(slug, forceRefresh));
     const bookingUrl = buildBookingUrl(slug);
 
     const filteredSessions = data.sessions.filter((session) => {

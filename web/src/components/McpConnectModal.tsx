@@ -6,10 +6,19 @@ import {
   READY_PROMPT,
   SCOPE_MCP_TOOLS,
   SKILL_MD_CONTENT,
+  SYNCRAVIX_EMAIL,
+  SYNCRAVIX_URL,
   WINDOWS_CONFIG_JSON,
   WINDOWS_PS_COMMANDS,
 } from '../data/agents';
-import { CheckIcon, CloseIcon, CopyIcon, GitHubIcon, PebbleFlowerLogo } from './Icons';
+import {
+  CheckIcon,
+  CloseIcon,
+  CopyIcon,
+  GitHubIcon,
+  PebbleFlowerLogo,
+  SyncravixWordmark,
+} from './Icons';
 import type { ModalTab } from './Navbar';
 
 interface McpConnectModalProps {
@@ -21,12 +30,74 @@ interface McpConnectModalProps {
 
 type CopyKey = 'url' | 'config' | 'prompt' | 'winPs' | 'winJson' | 'skill';
 
+type ClientId =
+  | 'antigravity'
+  | 'claude-desktop'
+  | 'cursor'
+  | 'claude-code'
+  | 'vscode'
+  | 'gemini-cli'
+  | 'chatgpt';
+
+interface ClientPreset {
+  id: ClientId;
+  label: string;
+  configTitle: string;
+  copyLabel: string;
+  copiedLabel: string;
+  code: string;
+  copyValue?: string;
+  note: string;
+}
+
+type McpTestState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'success'; toolCount: number; elapsedMs: number }
+  | { status: 'error'; message: string; elapsedMs?: number };
+
 const MODAL_TABS: { id: ModalTab; label: string }[] = [
   { id: 'connect', label: '1. Connect (/mcp)' },
   { id: 'prompt', label: '2. Ready Prompt' },
   { id: 'windows', label: '3. Windows Setup' },
   { id: 'skill', label: '4. SKILL.md' },
 ];
+
+function parseMcpJsonRpcResponse(rawText: string): {
+  tools?: unknown[];
+  error?: { message?: string };
+} {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    throw new Error('Empty response from /mcp');
+  }
+
+  // Handle Streamable HTTP responses returned either as JSON or SSE ("data: {...}")
+  let jsonCandidate = trimmed;
+  if (!trimmed.startsWith('{')) {
+    const dataLines = trimmed
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith('data:'))
+      .map((line) => line.slice(5).trim())
+      .filter((line) => line && line !== '[DONE]');
+
+    if (dataLines.length === 0) {
+      throw new Error('Unexpected non-JSON response from /mcp');
+    }
+    jsonCandidate = dataLines[dataLines.length - 1];
+  }
+
+  const parsed = JSON.parse(jsonCandidate) as {
+    result?: { tools?: unknown[] };
+    error?: { message?: string };
+  };
+
+  return {
+    tools: parsed.result?.tools,
+    error: parsed.error,
+  };
+}
 
 export const McpConnectModal: React.FC<McpConnectModalProps> = ({
   open,
@@ -35,7 +106,9 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<ModalTab>(initialTab);
+  const [selectedClient, setSelectedClient] = useState<ClientId>('antigravity');
   const [copiedKey, setCopiedKey] = useState<CopyKey | null>(null);
+  const [testState, setTestState] = useState<McpTestState>({ status: 'idle' });
 
   useEffect(() => {
     if (open) {
@@ -54,20 +127,131 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({
     return FALLBACK_MCP_URL;
   }, []);
 
-  const configSnippet = useMemo(
-    () =>
-      JSON.stringify(
-        {
-          mcpServers: {
-            'scope-cinemas': {
-              url: mcpUrl,
+  const clientPresets = useMemo<ClientPreset[]>(
+    () => [
+      {
+        id: 'antigravity',
+        label: 'Antigravity',
+        configTitle: 'mcp_config.json',
+        copyLabel: 'Copy JSON',
+        copiedLabel: 'Copied JSON',
+        code: JSON.stringify(
+          {
+            mcpServers: {
+              'scope-cinemas': {
+                serverUrl: mcpUrl,
+              },
             },
           },
-        },
-        null,
-        2,
-      ),
+          null,
+          2,
+        ),
+        note: 'Antigravity uses "serverUrl" (not "url") for remote Streamable HTTP MCP servers.',
+      },
+      {
+        id: 'claude-desktop',
+        label: 'Claude Desktop',
+        configTitle: '%APPDATA%\\Claude\\claude_desktop_config.json · macOS Claude Config',
+        copyLabel: 'Copy JSON',
+        copiedLabel: 'Copied JSON',
+        code: JSON.stringify(
+          {
+            mcpServers: {
+              'scope-cinemas': {
+                command: 'npx',
+                args: ['-y', 'mcp-remote', mcpUrl],
+              },
+            },
+          },
+          null,
+          2,
+        ),
+        note: 'Claude Desktop connects via mcp-remote. On Claude Web / Pro, open Settings → Connectors and add the /mcp URL directly.',
+      },
+      {
+        id: 'cursor',
+        label: 'Cursor',
+        configTitle: '.cursor/mcp.json',
+        copyLabel: 'Copy JSON',
+        copiedLabel: 'Copied JSON',
+        code: JSON.stringify(
+          {
+            mcpServers: {
+              'scope-cinemas': {
+                url: mcpUrl,
+              },
+            },
+          },
+          null,
+          2,
+        ),
+        note: 'Add to .cursor/mcp.json (project) or ~/.cursor/mcp.json (global).',
+      },
+      {
+        id: 'claude-code',
+        label: 'Claude Code',
+        configTitle: 'Terminal CLI',
+        copyLabel: 'Copy Command',
+        copiedLabel: 'Copied Command',
+        code: `claude mcp add --transport http scope-cinemas ${mcpUrl}`,
+        note: 'Run in your terminal to register the HTTP MCP server in Claude Code.',
+      },
+      {
+        id: 'vscode',
+        label: 'VS Code',
+        configTitle: '.vscode/mcp.json',
+        copyLabel: 'Copy JSON',
+        copiedLabel: 'Copied JSON',
+        code: JSON.stringify(
+          {
+            servers: {
+              'scope-cinemas': {
+                type: 'http',
+                url: mcpUrl,
+              },
+            },
+          },
+          null,
+          2,
+        ),
+        note: 'VS Code uses top-level "servers" with "type": "http" and "url".',
+      },
+      {
+        id: 'gemini-cli',
+        label: 'Gemini CLI',
+        configTitle: '~/.gemini/settings.json',
+        copyLabel: 'Copy JSON',
+        copiedLabel: 'Copied JSON',
+        code: JSON.stringify(
+          {
+            mcpServers: {
+              'scope-cinemas': {
+                httpUrl: mcpUrl,
+              },
+            },
+          },
+          null,
+          2,
+        ),
+        note: 'Gemini CLI uses "httpUrl" for Streamable HTTP MCP endpoints.',
+      },
+      {
+        id: 'chatgpt',
+        label: 'ChatGPT',
+        configTitle: 'ChatGPT · Developer Mode',
+        copyLabel: 'Copy URL',
+        copiedLabel: 'Copied URL',
+        copyValue: mcpUrl,
+        code: `1. Open Settings → Apps & Connectors\n2. Enable Developer Mode\n3. Click Create and paste MCP Server URL:\n   ${mcpUrl}`,
+        note: 'Choose Authentication: None, save the connector, and ask about Scope Cinemas showtimes.',
+      },
+    ],
     [mcpUrl],
+  );
+
+  const activeClient = useMemo(
+    () => clientPresets.find((c) => c.id === selectedClient) ?? clientPresets[0],
+    [clientPresets, selectedClient],
   );
 
   useEffect(() => {
@@ -116,6 +300,72 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({
     }, 1800);
   };
 
+  const testLiveMcp = async () => {
+    setTestState({ status: 'loading' });
+    const startedAt = performance.now();
+
+    try {
+      const response = await fetch(mcpUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/list',
+          params: {},
+        }),
+      });
+
+      const elapsedMs = Math.max(1, Math.round(performance.now() - startedAt));
+      const text = await response.text();
+
+      if (!response.ok) {
+        setTestState({
+          status: 'error',
+          message: `HTTP ${response.status} ${response.statusText || 'Error'}`,
+          elapsedMs,
+        });
+        return;
+      }
+
+      const parsed = parseMcpJsonRpcResponse(text);
+      if (parsed.error) {
+        setTestState({
+          status: 'error',
+          message: parsed.error.message || 'JSON-RPC error from /mcp',
+          elapsedMs,
+        });
+        return;
+      }
+
+      const toolCount = Array.isArray(parsed.tools) ? parsed.tools.length : 0;
+      if (toolCount === 0) {
+        setTestState({
+          status: 'error',
+          message: 'Endpoint responded without tools/list entries',
+          elapsedMs,
+        });
+        return;
+      }
+
+      setTestState({
+        status: 'success',
+        toolCount,
+        elapsedMs,
+      });
+    } catch (err) {
+      const elapsedMs = Math.max(1, Math.round(performance.now() - startedAt));
+      setTestState({
+        status: 'error',
+        message: err instanceof Error ? err.message : 'Network error reaching /mcp',
+        elapsedMs,
+      });
+    }
+  };
+
   return (
     <div
       className="mcp-modal-backdrop"
@@ -135,7 +385,7 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({
             <PebbleFlowerLogo size={20} />
             <div>
               <h2 id="mcp-modal-title" className="mcp-modal__title">
-                ScopeMCP — Seat-Checker Setup
+                ScopeMCP by <SyncravixWordmark />
               </h2>
               <p className="mcp-modal__subtitle">
                 Read-only Scope Cinemas (Sri Lanka) MCP server &amp; agent skill
@@ -174,13 +424,23 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({
         {activeTab === 'connect' && (
           <div className="mcp-modal__panel" role="tabpanel">
             <p className="mcp-modal__desc">
-              Point Claude, ChatGPT, Cursor, or Antigravity at this deployment&apos;s
-              stateless Streamable HTTP MCP endpoint to inspect movies, showtimes, LKR
-              pricing, and live seat maps in read-only mode.
+              Point Antigravity, Claude, Cursor, VS Code, Gemini CLI, or ChatGPT at this
+              stateless Streamable HTTP endpoint to inspect live Scope Cinemas showtimes,
+              LKR prices, and seat maps in read-only mode.
             </p>
 
             <div className="mcp-modal__endpoint-box">
-              <div className="mcp-modal__endpoint-label">Streamable HTTP URL</div>
+              <div className="mcp-modal__endpoint-top">
+                <div className="mcp-modal__endpoint-label">Streamable HTTP URL</div>
+                <button
+                  type="button"
+                  className="mcp-modal__test-btn"
+                  onClick={testLiveMcp}
+                  disabled={testState.status === 'loading'}
+                >
+                  {testState.status === 'loading' ? 'Testing /mcp…' : 'Test Live /mcp'}
+                </button>
+              </div>
               <div className="mcp-modal__endpoint-row">
                 <code className="mcp-modal__url">{mcpUrl}</code>
                 <button
@@ -192,23 +452,77 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({
                   <span>{copiedKey === 'url' ? 'Copied' : 'Copy URL'}</span>
                 </button>
               </div>
+              {testState.status !== 'idle' && (
+                <div
+                  className={`mcp-modal__test-status ${
+                    testState.status === 'success'
+                      ? 'mcp-modal__test-status--ok'
+                      : testState.status === 'error'
+                        ? 'mcp-modal__test-status--err'
+                        : ''
+                  }`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  {testState.status === 'loading' && 'Sending tools/list JSON-RPC probe…'}
+                  {testState.status === 'success' &&
+                    `Connected · ${testState.toolCount} tools ready (${testState.elapsedMs}ms)`}
+                  {testState.status === 'error' &&
+                    `Connection failed: ${testState.message}${
+                      testState.elapsedMs ? ` (${testState.elapsedMs}ms)` : ''
+                    }`}
+                </div>
+              )}
+            </div>
+
+            <div
+              className="mcp-modal__client-pills"
+              role="tablist"
+              aria-label="MCP client config presets"
+            >
+              {clientPresets.map((client) => {
+                const isSelected = client.id === activeClient.id;
+                return (
+                  <button
+                    key={client.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    className={`mcp-modal__client-pill ${
+                      isSelected ? 'mcp-modal__client-pill--active' : ''
+                    }`}
+                    onClick={() => setSelectedClient(client.id)}
+                  >
+                    {client.label}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="mcp-modal__config-box">
               <div className="mcp-modal__config-top">
-                <span className="mcp-modal__endpoint-label">Client MCP Config</span>
+                <span className="mcp-modal__endpoint-label">
+                  {activeClient.configTitle}
+                </span>
                 <button
                   type="button"
                   className="mcp-modal__copy-inline"
-                  onClick={() => copyText(configSnippet, 'config')}
+                  onClick={() =>
+                    copyText(activeClient.copyValue ?? activeClient.code, 'config')
+                  }
                 >
                   {copiedKey === 'config' ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
-                  <span>{copiedKey === 'config' ? 'Copied JSON' : 'Copy JSON'}</span>
+                  <span>
+                    {copiedKey === 'config'
+                      ? activeClient.copiedLabel
+                      : activeClient.copyLabel}
+                  </span>
                 </button>
               </div>
-              <pre className="mcp-modal__pre">
-                <code>{configSnippet}</code>
+              <pre className="mcp-modal__pre mcp-modal__pre--wrap">
+                <code>{activeClient.code}</code>
               </pre>
+              <p className="mcp-modal__client-note">{activeClient.note}</p>
             </div>
 
             <div className="mcp-modal__tools">
@@ -235,7 +549,9 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({
 
             <div className="mcp-modal__config-box">
               <div className="mcp-modal__config-top">
-                <span className="mcp-modal__endpoint-label">Ready-to-Use System / Chat Prompt</span>
+                <span className="mcp-modal__endpoint-label">
+                  Ready-to-Use System / Chat Prompt
+                </span>
                 <button
                   type="button"
                   className="mcp-modal__copy-inline"
@@ -251,7 +567,11 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({
             </div>
 
             <div className="mcp-modal__note">
-              Try asking: <em>&ldquo;Check if Zootopia at Havelock IMAX has 4 seats together tonight, show what&apos;s sold out vs open, and give me the Scope booking link.&rdquo;</em>
+              Try asking:{' '}
+              <em>
+                &ldquo;Check if Zootopia at Havelock IMAX has 4 seats together tonight,
+                show what&apos;s sold out vs open, and give me the Scope booking link.&rdquo;
+              </em>
             </div>
           </div>
         )}
@@ -266,14 +586,18 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({
 
             <div className="mcp-modal__config-box">
               <div className="mcp-modal__config-top">
-                <span className="mcp-modal__endpoint-label">1. Windows PowerShell Setup</span>
+                <span className="mcp-modal__endpoint-label">
+                  1. Windows PowerShell Setup
+                </span>
                 <button
                   type="button"
                   className="mcp-modal__copy-inline"
                   onClick={() => copyText(WINDOWS_PS_COMMANDS, 'winPs')}
                 >
                   {copiedKey === 'winPs' ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
-                  <span>{copiedKey === 'winPs' ? 'Copied PowerShell' : 'Copy PowerShell'}</span>
+                  <span>
+                    {copiedKey === 'winPs' ? 'Copied PowerShell' : 'Copy PowerShell'}
+                  </span>
                 </button>
               </div>
               <pre className="mcp-modal__pre">
@@ -291,8 +615,14 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({
                   className="mcp-modal__copy-inline"
                   onClick={() => copyText(WINDOWS_CONFIG_JSON, 'winJson')}
                 >
-                  {copiedKey === 'winJson' ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
-                  <span>{copiedKey === 'winJson' ? 'Copied Windows JSON' : 'Copy Windows JSON'}</span>
+                  {copiedKey === 'winJson' ? (
+                    <CheckIcon size={13} />
+                  ) : (
+                    <CopyIcon size={13} />
+                  )}
+                  <span>
+                    {copiedKey === 'winJson' ? 'Copied Windows JSON' : 'Copy Windows JSON'}
+                  </span>
                 </button>
               </div>
               <pre className="mcp-modal__pre">
@@ -352,30 +682,49 @@ export const McpConnectModal: React.FC<McpConnectModalProps> = ({
         )}
 
         <div className="mcp-modal__footer">
-          <a
-            href={GITHUB_REPO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mcp-modal__footer-link"
-          >
-            <GitHubIcon size={14} />
-            <span>cc1-a/scope-cinemas-mcp ↗</span>
-          </a>
-          <a
-            href={GITHUB_SKILL_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mcp-modal__footer-link"
-          >
-            <span>SKILL.md on GitHub ↗</span>
-          </a>
-          <a
-            href="/SKILL.md"
-            download="SKILL.md"
-            className="mcp-modal__footer-link"
-          >
-            <span>Download SKILL.md</span>
-          </a>
+          <div className="mcp-modal__footer-brand">
+            <span>Built by</span>{' '}
+            <a
+              href={SYNCRAVIX_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mcp-modal__footer-syncravix"
+            >
+              <SyncravixWordmark />
+            </a>
+            <span aria-hidden="true">·</span>
+            <span>AI assistants for repetitive work</span>
+            <span aria-hidden="true">·</span>
+            <a href={`mailto:${SYNCRAVIX_EMAIL}`} className="mcp-modal__footer-link">
+              {SYNCRAVIX_EMAIL}
+            </a>
+          </div>
+          <div className="mcp-modal__footer-links">
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mcp-modal__footer-link"
+            >
+              <GitHubIcon size={14} />
+              <span>cc1-a/scope-cinemas-mcp ↗</span>
+            </a>
+            <a
+              href={GITHUB_SKILL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mcp-modal__footer-link"
+            >
+              <span>SKILL.md on GitHub ↗</span>
+            </a>
+            <a
+              href="/SKILL.md"
+              download="SKILL.md"
+              className="mcp-modal__footer-link"
+            >
+              <span>Download SKILL.md</span>
+            </a>
+          </div>
         </div>
       </div>
     </div>

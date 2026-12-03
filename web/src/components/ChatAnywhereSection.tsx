@@ -4,6 +4,7 @@ import {
   IMessageIcon,
   MailIcon,
   SlackIcon,
+  SyncravixWordmark,
 } from './Icons';
 import type { ModalTab } from './Navbar';
 
@@ -290,9 +291,11 @@ export const ChatAnywhereSection: React.FC<ChatAnywhereSectionProps> = ({
                           className="email-avatar"
                         />
                         <div className="email-sender__meta">
-                          <span className="email-sender__name">Emma · ScopeMCP</span>
+                          <span className="email-sender__name">
+                            Emma · ScopeMCP by <SyncravixWordmark />
+                          </span>
                           <span className="email-sender__addr">
-                            scope-mcp@scopecinemas.app · To: You
+                            emma@syncravix.com · To: You
                           </span>
                         </div>
                       </div>

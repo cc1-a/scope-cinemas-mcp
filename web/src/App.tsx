@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { AgentOrbitStage } from './components/AgentOrbitStage';
 import { ChatAnywhereSection } from './components/ChatAnywhereSection';
-import { GitHubIcon } from './components/Icons';
+import { GitHubIcon, SyncravixWordmark } from './components/Icons';
 import { ManifestoSection } from './components/ManifestoSection';
 import { McpConnectModal } from './components/McpConnectModal';
 import { ModalTab, Navbar } from './components/Navbar';
-import { GITHUB_REPO_URL } from './data/agents';
+import { GITHUB_REPO_URL, SYNCRAVIX_URL } from './data/agents';
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => {
@@ -109,6 +109,15 @@ export const App: React.FC<AppProps> = ({ initialModalTab = 'connect' }) => {
                   <span>GitHub ↗</span>
                 </a>
               </div>
+              <a
+                href={SYNCRAVIX_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hero-built-by"
+              >
+                <span>Built by</span>
+                <SyncravixWordmark />
+              </a>
             </div>
           </div>
 

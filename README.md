@@ -1,4 +1,6 @@
-# Scope Cinemas Seat-Checker MCP Server
+# ScopeMCP by Syncravix — Scope Cinemas Seat-Checker MCP Server
+
+Built by **[Syncravix](https://www.syncravix.com/)** — *AI assistants for repetitive employee work.* (`syncravix@gmail.com`)
 
 A **read-only** Model Context Protocol (MCP) server for checking movie listings, showtimes, live seat counts, LKR ticket pricing, and contiguous/adjacent seat availability across **Scope Cinemas** (Sri Lanka).
 
@@ -6,12 +8,50 @@ A **read-only** Model Context Protocol (MCP) server for checking movie listings,
 
 ## Live Hosted Demo & Remote `/mcp` Endpoint
 
+- **Built by:** [Syncravix](https://www.syncravix.com/) (`syncravix@gmail.com`)
 - **Landing Page & Interactive Setup:** `https://scope-cinemas-mcp.vercel.app/`
 - **Stateless Streamable HTTP MCP Endpoint:** `https://scope-cinemas-mcp.vercel.app/mcp`
 - **GitHub Repository:** [cc1-a/scope-cinemas-mcp](https://github.com/cc1-a/scope-cinemas-mcp)
 - **Agent Skill (`SKILL.md`):** [SKILL.md on GitHub](https://github.com/cc1-a/scope-cinemas-mcp/blob/main/SKILL.md) (also served at `/SKILL.md`)
 
-Point any remote-capable MCP client (Claude, ChatGPT, Cursor, Antigravity) to `/mcp`:
+### Remote `/mcp` Setup by AI Client
+
+Different MCP clients use different config keys (`serverUrl` vs `mcp-remote` vs `url` vs `httpUrl`):
+
+#### Antigravity (`mcp_config.json`) — uses `serverUrl`
+
+```json
+{
+  "mcpServers": {
+    "scope-cinemas": {
+      "serverUrl": "https://scope-cinemas-mcp.vercel.app/mcp"
+    }
+  }
+}
+```
+
+#### Claude Desktop (`claude_desktop_config.json`) & Claude Web
+
+Claude Desktop uses `mcp-remote` over stdio (`%APPDATA%\Claude\claude_desktop_config.json` on Windows, `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS):
+
+```json
+{
+  "mcpServers": {
+    "scope-cinemas": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://scope-cinemas-mcp.vercel.app/mcp"
+      ]
+    }
+  }
+}
+```
+
+For **Claude Web / Pro**, go to **Settings → Connectors → Add custom connector** and enter `https://scope-cinemas-mcp.vercel.app/mcp`.
+
+#### Cursor (`.cursor/mcp.json`) — uses `url`
 
 ```json
 {
@@ -22,6 +62,41 @@ Point any remote-capable MCP client (Claude, ChatGPT, Cursor, Antigravity) to `/
   }
 }
 ```
+
+#### Claude Code (CLI)
+
+```bash
+claude mcp add --transport http scope-cinemas https://scope-cinemas-mcp.vercel.app/mcp
+```
+
+#### VS Code (`.vscode/mcp.json`) — uses `servers` + `type: "http"`
+
+```json
+{
+  "servers": {
+    "scope-cinemas": {
+      "type": "http",
+      "url": "https://scope-cinemas-mcp.vercel.app/mcp"
+    }
+  }
+}
+```
+
+#### Gemini CLI (`~/.gemini/settings.json`) — uses `httpUrl`
+
+```json
+{
+  "mcpServers": {
+    "scope-cinemas": {
+      "httpUrl": "https://scope-cinemas-mcp.vercel.app/mcp"
+    }
+  }
+}
+```
+
+#### ChatGPT
+
+Enable **Developer Mode** in **Settings → Apps & Connectors → Create**, and paste `https://scope-cinemas-mcp.vercel.app/mcp` as the MCP Server URL.
 
 ## Ready-to-Use Prompt
 

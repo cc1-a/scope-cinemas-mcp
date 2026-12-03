@@ -28,7 +28,7 @@ function assertCorsHeaders(headers: Headers): void {
     assert.ok(allowMethods.includes(method), `Expected ${method} in Access-Control-Allow-Methods: ${allowMethods}`);
   }
   const allowHeaders = (headers.get('access-control-allow-headers') ?? '').toLowerCase();
-  for (const header of ['content-type', 'accept', 'mcp-session-id']) {
+  for (const header of ['content-type', 'accept', 'authorization', 'mcp-session-id']) {
     assert.ok(allowHeaders.includes(header), `Expected ${header} in Access-Control-Allow-Headers: ${allowHeaders}`);
   }
 }
@@ -286,5 +286,101 @@ describe('api/mcp: stateless Vercel Streamable HTTP endpoint', () => {
     } finally {
       await new Promise<void>((resolve, reject) => bodyServer.close((err) => (err ? reject(err) : resolve())));
     }
+  });
+
+  it('returns 200 OK (no 406) for Accept: application/json, Accept: */*, missing Accept, and stale Mcp-Session-Id', async () => {
+    const toolsListPayload = {
+      jsonrpc: '2.0',
+      id: 101,
+      method: 'tools/list',
+      params: {},
+    };
+
+    // 1. Accept: application/json
+    const jsonOnlyRes = await postMcp(baseUrl, toolsListPayload, {
+      Accept: 'application/json',
+    });
+    assert.equal(jsonOnlyRes.status, 200);
+    assertCorsHeaders(jsonOnlyRes.headers);
+    assert.equal(jsonOnlyRes.json?.error, undefined);
+    assert.equal((jsonOnlyRes.json?.result as { tools: unknown[] }).tools.length, 5);
+
+    // 2. Accept: */*
+    const wildcardRes = await postMcp(baseUrl, toolsListPayload, {
+      Accept: '*/*',
+    });
+    assert.equal(wildcardRes.status, 200);
+    assertCorsHeaders(wildcardRes.headers);
+    assert.equal(wildcardRes.json?.error, undefined);
+    assert.equal((wildcardRes.json?.result as { tools: unknown[] }).tools.length, 5);
+
+    // 3. Stale Mcp-Session-Id header
+    const staleSessionRes = await postMcp(baseUrl, toolsListPayload, {
+      'Mcp-Session-Id': 'stale-serverless-session-id-9999',
+    });
+    assert.equal(staleSessionRes.status, 200);
+    assertCorsHeaders(staleSessionRes.headers);
+    assert.equal(staleSessionRes.json?.error, undefined);
+    assert.equal((staleSessionRes.json?.result as { tools: unknown[] }).tools.length, 5);
+
+    // 4. Truly omitted Accept header (Node fetch injects */*, so use http.request)
+    const targetUrl = new URL(`${baseUrl}/mcp`);
+    const bodyString = JSON.stringify(toolsListPayload);
+    const noAcceptRes = await new Promise<{ status: number; raw: string }>((resolve, reject) => {
+      const req = http.request(
+        {
+          hostname: targetUrl.hostname,
+          port: Number(targetUrl.port),
+          path: targetUrl.pathname,
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(bodyString),
+          },
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => {
+            resolve({
+              status: res.statusCode ?? 0,
+              raw: Buffer.concat(chunks).toString('utf8'),
+            });
+          });
+        },
+      );
+      req.on('error', reject);
+      req.write(bodyString);
+      req.end();
+    });
+
+    assert.equal(noAcceptRes.status, 200);
+    const parsedNoAccept = JSON.parse(noAcceptRes.raw) as JsonRpcResponse;
+    assert.equal(parsedNoAccept.error, undefined);
+    assert.equal((parsedNoAccept.result as { tools: unknown[] }).tools.length, 5);
+  });
+
+  it('returns helpful Now Showing error for unmatched single-word/slug-like movie queries', { timeout: 60_000 }, async () => {
+    const res = await postMcp(baseUrl, {
+      jsonrpc: '2.0',
+      id: 102,
+      method: 'tools/call',
+      params: {
+        name: 'get_movie_showtimes',
+        arguments: { slug_or_query: 'nonexistent-slug-99999' },
+      },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.json?.error, undefined);
+    const toolResult = res.json?.result as {
+      isError?: boolean;
+      content: Array<{ type: string; text?: string }>;
+    };
+    assert.equal(toolResult.isError, true);
+    const textBlock = toolResult.content.find((c) => c.type === 'text' && typeof c.text === 'string');
+    assert.ok(textBlock?.text);
+    const errPayload = JSON.parse(textBlock.text) as { error: string };
+    assert.ok(errPayload.error.includes('not currently screening at Scope Cinemas'));
+    assert.ok(errPayload.error.includes('Currently showing:'));
   });
 });
