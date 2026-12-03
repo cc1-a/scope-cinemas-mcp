@@ -7,7 +7,7 @@ interface ManifestoSectionProps {
 }
 
 const STATEMENT =
-  "Pebble agents aren't chatbots or workflows. They're built to do real work, with names, roles, and access to your tools. They deliver from day one, and grow as they learn how your team works.";
+  "Customers shouldn't tap through eight dates and four cinemas just to find every row booked red. ScopeMCP checks live Scope Cinemas seat maps, finds adjacent seats and LKR prices, and returns the exact link to go book.";
 
 const WORDS = STATEMENT.split(' ');
 

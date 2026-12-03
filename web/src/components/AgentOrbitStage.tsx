@@ -175,7 +175,7 @@ export const AgentOrbitStage: React.FC<AgentOrbitStageProps> = ({ reducedMotion 
   if (reducedMotion) {
     // Static Hero ellipse ring when prefers-reduced-motion: reduce is active
     return (
-      <div className="agent-orbit-static" aria-label="Pebble AI agent roster">
+      <div className="agent-orbit-static" aria-label="ScopeMCP agent roster">
         {AGENTS.map((agent, i) => {
           const angle = (i / AGENTS.length) * Math.PI * 2 - Math.PI / 2;
           const xPct = Math.cos(angle) * 39;
@@ -206,7 +206,7 @@ export const AgentOrbitStage: React.FC<AgentOrbitStageProps> = ({ reducedMotion 
     <div
       ref={stageRef}
       className="agent-orbit-stage"
-      aria-label="Pebble AI agent roster"
+      aria-label="ScopeMCP agent roster"
     >
       <div className="agent-orbit-stage__center">
         {AGENTS.map((agent, i) => {

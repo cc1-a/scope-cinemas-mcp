@@ -5,10 +5,11 @@ import {
   MailIcon,
   SlackIcon,
 } from './Icons';
+import type { ModalTab } from './Navbar';
 
 interface ChatAnywhereSectionProps {
   reducedMotion: boolean;
-  onOpenMcpModal: () => void;
+  onOpenMcpModal: (tab?: ModalTab) => void;
 }
 
 type ChannelId = 'imessage' | 'slack' | 'email';
@@ -102,12 +103,12 @@ export const ChatAnywhereSection: React.FC<ChatAnywhereSectionProps> = ({
       id="chat-anywhere"
       ref={sectionRef}
       className={`chat-section ${reducedMotion ? 'chat-section--reduced' : ''}`}
-      aria-label="Chat anywhere"
+      aria-label="Ask anywhere"
     >
       <div className="chat-sticky">
         <div className="chat-container">
           <div className="chat-copy-col">
-            <h3 className="chat-heading">Chat anywhere</h3>
+            <h3 className="chat-heading">Ask anywhere</h3>
 
             <div className="chat-chips" role="tablist" aria-label="Messaging channels">
               {CHANNELS.map((ch, idx) => {
@@ -133,22 +134,22 @@ export const ChatAnywhereSection: React.FC<ChatAnywhereSectionProps> = ({
             </div>
 
             <p className="chat-body">
-              Talk to the same agent on web, Slack, email, or iMessage. One identity,
-              one memory, wherever you work.
+              Ask your AI assistant on Claude, ChatGPT, Cursor, Slack, or iMessage which
+              Scope Cinemas shows are booked vs open, and get the direct link to pick seats.
             </p>
 
             <button
               type="button"
               className="pebble-btn-dark"
-              onClick={onOpenMcpModal}
+              onClick={() => onOpenMcpModal('windows')}
             >
-              <span>LEARN MORE</span>
+              <span>CONNECT &amp; WINDOWS SETUP</span>
               <span aria-hidden="true">→</span>
             </button>
           </div>
 
           <div className="chat-phone-col">
-            <div className="iphone-frame" aria-label="Pebble mobile conversation preview">
+            <div className="iphone-frame" aria-label="ScopeMCP mobile conversation preview">
               <div className="iphone-screen">
                 <div className="iphone-statusbar">
                   <span className="iphone-time">9:41</span>
@@ -187,14 +188,15 @@ export const ChatAnywhereSection: React.FC<ChatAnywhereSectionProps> = ({
 
                     <div className="imsg-thread">
                       <div className="imsg-bubble imsg-bubble--user">
-                        Emma, can you take the support queue this week?
+                        Emma, is IMAX at Havelock sold out for Zootopia tonight?
                       </div>
                       <div className="imsg-bubble imsg-bubble--emma">
-                        On it. I&apos;ll work through everything I can and flag anything
-                        sensitive before it goes out.
+                        7:00 PM IMAX is SOLD OUT (0/304 left). 10:15 PM has 42 seats open
+                        (LKR 3,800) with 4 together in Row G. Book:
+                        scopecinemas.com/movies/zootopia-2/showtimes
                       </div>
                       <div className="imsg-bubble imsg-bubble--user">
-                        Perfect, thank you
+                        Clutch, grabbing Row G
                       </div>
                       <div className="imsg-delivered">Delivered</div>
                       <div className="imsg-bubble imsg-bubble--emma imsg-typing" aria-label="Emma is typing">
@@ -216,8 +218,8 @@ export const ChatAnywhereSection: React.FC<ChatAnywhereSectionProps> = ({
                     aria-hidden={activeIndex !== 1}
                   >
                     <div className="slack-header">
-                      <span className="slack-channel">#support</span>
-                      <span className="slack-meta">· 34 members</span>
+                      <span className="slack-channel">#movie-night</span>
+                      <span className="slack-meta">· 14 members</span>
                     </div>
 
                     <div className="slack-feed">
@@ -231,15 +233,16 @@ export const ChatAnywhereSection: React.FC<ChatAnywhereSectionProps> = ({
                           <div className="slack-msg__meta">
                             <span className="slack-author">Emma</span>
                             <span className="slack-app-badge">APP</span>
-                            <span className="slack-time">2:14 PM</span>
+                            <span className="slack-time">5:18 PM</span>
                           </div>
                           <p className="slack-msg__text">
-                            Queue&apos;s clear. 34 tickets resolved today, 2 waiting on your
-                            review.
+                            Checked all 4 Scope cinemas for tonight. CCC Dolby Atmos 6:30 PM
+                            has 18 seats left (LKR 1,900), Kiribathgoda Balcony has 12 (LKR
+                            1,400).
                           </p>
                           <div className="slack-reactions">
-                            <span className="slack-reaction">✅ 2</span>
-                            <span className="slack-reaction">🎉 3</span>
+                            <span className="slack-reaction">🎬 4</span>
+                            <span className="slack-reaction">🍿 3</span>
                           </div>
                         </div>
                       </div>
@@ -257,15 +260,15 @@ export const ChatAnywhereSection: React.FC<ChatAnywhereSectionProps> = ({
                         <div className="slack-msg__body">
                           <div className="slack-msg__meta">
                             <span className="slack-author">Zaria</span>
-                            <span className="slack-time">2:16 PM</span>
+                            <span className="slack-time">5:19 PM</span>
                           </div>
-                          <p className="slack-msg__text">amazing work 🙌</p>
+                          <p className="slack-msg__text">booking CCC right now 🙌</p>
                         </div>
                       </div>
                     </div>
 
                     <div className="slack-composer">
-                      <span>Message #support</span>
+                      <span>Message #movie-night</span>
                     </div>
                   </div>
 
@@ -276,7 +279,7 @@ export const ChatAnywhereSection: React.FC<ChatAnywhereSectionProps> = ({
                   >
                     <div className="email-header">
                       <span className="email-back">‹ Inbox</span>
-                      <span className="email-time">10:42 AM</span>
+                      <span className="email-time">4:45 PM</span>
                     </div>
 
                     <div className="email-card">
@@ -287,27 +290,32 @@ export const ChatAnywhereSection: React.FC<ChatAnywhereSectionProps> = ({
                           className="email-avatar"
                         />
                         <div className="email-sender__meta">
-                          <span className="email-sender__name">Emma</span>
-                          <span className="email-sender__addr">emma@pebble.ai · To: You</span>
+                          <span className="email-sender__name">Emma · ScopeMCP</span>
+                          <span className="email-sender__addr">
+                            scope-mcp@scopecinemas.app · To: You
+                          </span>
                         </div>
                       </div>
 
                       <h4 className="email-subject">
-                        Weekly support recap, ready for review
+                        Weekend IMAX &amp; Gold Class availability
                       </h4>
 
                       <p className="email-body">
-                        Morning — I wrapped up the week&apos;s queue across web and Slack.
-                        186 conversations resolved with a 42s median first response, and 2
-                        account escalations are drafted for your approval.
+                        Sat 7:00 PM Havelock IMAX is SOLD OUT, while 10:15 PM IMAX (42
+                        open, LKR 3,800) and CCC Gold Class 8:30 PM (6 open, LKR 4,500)
+                        have pairs together. Open the direct scopecinemas.com link to pick
+                        your seats.
                       </p>
 
                       <div className="email-attachment">
                         <span className="email-attachment__icon">
                           <FilePdfIcon size={15} />
                         </span>
-                        <span className="email-attachment__name">support-recap-w30.pdf</span>
-                        <span className="email-attachment__size">2.4 MB</span>
+                        <span className="email-attachment__name">
+                          scope-showtimes-report.json
+                        </span>
+                        <span className="email-attachment__size">18 KB</span>
                       </div>
                     </div>
                   </div>

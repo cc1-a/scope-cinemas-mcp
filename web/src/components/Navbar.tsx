@@ -1,16 +1,24 @@
 import React, { useEffect, useState } from 'react';
+import { GITHUB_REPO_URL } from '../data/agents';
 import { CloseIcon, MenuIcon, PebbleFlowerLogo } from './Icons';
 
+export type ModalTab = 'connect' | 'prompt' | 'windows' | 'skill';
+
 interface NavbarProps {
-  onOpenMcpModal: () => void;
+  onOpenMcpModal: (tab?: ModalTab) => void;
 }
 
-const NAV_LINKS = [
-  { label: 'Product', targetId: 'hero' },
-  { label: 'Solutions', targetId: 'manifesto' },
-  { label: 'Enterprise', targetId: 'chat-anywhere' },
-  { label: 'Pricing', action: 'modal' as const },
-  { label: 'Blog', targetId: 'manifesto' },
+type NavItem =
+  | { label: string; kind: 'scroll'; targetId: string }
+  | { label: string; kind: 'modal'; tab: ModalTab }
+  | { label: string; kind: 'external'; href: string };
+
+const NAV_LINKS: NavItem[] = [
+  { label: 'Overview', kind: 'scroll', targetId: 'hero' },
+  { label: 'Manifesto', kind: 'scroll', targetId: 'manifesto' },
+  { label: 'Demo', kind: 'scroll', targetId: 'chat-anywhere' },
+  { label: 'Windows Setup', kind: 'modal', tab: 'windows' },
+  { label: 'GitHub', kind: 'external', href: GITHUB_REPO_URL },
 ];
 
 export const Navbar: React.FC<NavbarProps> = ({ onOpenMcpModal }) => {
@@ -35,13 +43,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenMcpModal }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileOpen]);
 
-  const handleLinkClick = (item: (typeof NAV_LINKS)[number]) => {
+  const handleLinkClick = (item: NavItem) => {
     setMobileOpen(false);
-    if (item.action === 'modal') {
-      onOpenMcpModal();
+    if (item.kind === 'modal') {
+      onOpenMcpModal(item.tab);
       return;
     }
-    if (item.targetId) {
+    if (item.kind === 'scroll') {
       const el = document.getElementById(item.targetId);
       el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -60,36 +68,48 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenMcpModal }) => {
           }}
         >
           <PebbleFlowerLogo size={22} />
-          <span className="pebble-brand__name">Pebble</span>
+          <span className="pebble-brand__name">ScopeMCP</span>
         </a>
 
         <nav className="pebble-nav__pill" aria-label="Primary">
-          {NAV_LINKS.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              className="pebble-nav__link"
-              onClick={() => handleLinkClick(item)}
-            >
-              {item.label}
-            </button>
-          ))}
+          {NAV_LINKS.map((item) =>
+            item.kind === 'external' ? (
+              <a
+                key={item.label}
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pebble-nav__link"
+              >
+                {item.label}
+              </a>
+            ) : (
+              <button
+                key={item.label}
+                type="button"
+                className="pebble-nav__link"
+                onClick={() => handleLinkClick(item)}
+              >
+                {item.label}
+              </button>
+            ),
+          )}
         </nav>
 
         <div className="pebble-nav__actions">
           <button
             type="button"
             className="pebble-nav__login"
-            onClick={onOpenMcpModal}
+            onClick={() => onOpenMcpModal('skill')}
           >
-            Log in
+            SKILL.md
           </button>
           <button
             type="button"
             className="pebble-btn-light pebble-btn-light--nav"
-            onClick={onOpenMcpModal}
+            onClick={() => onOpenMcpModal('connect')}
           >
-            Make your first agent
+            Connect MCP
           </button>
           <button
             type="button"
@@ -106,16 +126,29 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenMcpModal }) => {
       {mobileOpen && (
         <div className="pebble-mobile-menu" role="dialog" aria-label="Mobile Navigation">
           <div className="pebble-mobile-menu__links">
-            {NAV_LINKS.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                className="pebble-mobile-menu__link"
-                onClick={() => handleLinkClick(item)}
-              >
-                {item.label}
-              </button>
-            ))}
+            {NAV_LINKS.map((item) =>
+              item.kind === 'external' ? (
+                <a
+                  key={item.label}
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pebble-mobile-menu__link"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  {item.label} ↗
+                </a>
+              ) : (
+                <button
+                  key={item.label}
+                  type="button"
+                  className="pebble-mobile-menu__link"
+                  onClick={() => handleLinkClick(item)}
+                >
+                  {item.label}
+                </button>
+              ),
+            )}
           </div>
           <div className="pebble-mobile-menu__footer">
             <button
@@ -123,20 +156,20 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenMcpModal }) => {
               className="pebble-mobile-menu__login"
               onClick={() => {
                 setMobileOpen(false);
-                onOpenMcpModal();
+                onOpenMcpModal('skill');
               }}
             >
-              Log in
+              SKILL.md
             </button>
             <button
               type="button"
               className="pebble-btn-light pebble-btn-light--full"
               onClick={() => {
                 setMobileOpen(false);
-                onOpenMcpModal();
+                onOpenMcpModal('connect');
               }}
             >
-              Make your first agent
+              Connect MCP
             </button>
           </div>
         </div>

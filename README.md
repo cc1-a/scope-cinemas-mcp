@@ -4,12 +4,78 @@ A **read-only** Model Context Protocol (MCP) server for checking movie listings,
 
 > **Read-Only Guarantee:** This server only queries public movie pages, showtime listings, and the `getSeatplanAction` seat-map endpoint. It **never** calls `addSeatsAction`, `addConcessionsAction`, or any `/payment/*` endpoint, and never locks seats or places bookings. Every showtime response provides a direct `booking_url` and step-by-step `selectionInstructions` for completing the booking yourself on `scopecinemas.com`.
 
+## Live Hosted Demo & Remote `/mcp` Endpoint
+
+- **Landing Page & Interactive Setup:** `https://scope-cinemas-mcp.vercel.app/`
+- **Stateless Streamable HTTP MCP Endpoint:** `https://scope-cinemas-mcp.vercel.app/mcp`
+- **GitHub Repository:** [cc1-a/scope-cinemas-mcp](https://github.com/cc1-a/scope-cinemas-mcp)
+- **Agent Skill (`SKILL.md`):** [SKILL.md on GitHub](https://github.com/cc1-a/scope-cinemas-mcp/blob/main/SKILL.md) (also served at `/SKILL.md`)
+
+Point any remote-capable MCP client (Claude, ChatGPT, Cursor, Antigravity) to `/mcp`:
+
+```json
+{
+  "mcpServers": {
+    "scope-cinemas": {
+      "url": "https://scope-cinemas-mcp.vercel.app/mcp"
+    }
+  }
+}
+```
+
+## Ready-to-Use Prompt
+
+Paste this prompt into Claude, ChatGPT, or Cursor after connecting the `scope-cinemas` MCP server:
+
+```text
+You have access to the read-only "scope-cinemas" MCP tools (list_movies, get_movie_showtimes, check_showtime_seats, check_movie_availability, find_available_shows).
+
+When I ask about movies, showtimes, or seat availability at Scope Cinemas (Sri Lanka):
+1. Use check_movie_availability (for a specific movie) or find_available_shows (for open-ended queries like "IMAX tonight") to check live seat maps.
+2. Clearly distinguish SOLD OUT shows from AVAILABLE / LIMITED shows, including exact remaining seat counts, adjacent seat rows/blocks (e.g. 4 together in Row G), and LKR ticket prices.
+3. Never attempt to hold or book seats—always include the direct scopecinemas.com/movies/<slug>/showtimes booking_url and selectionInstructions so I can pick seats and check out directly.
+```
+
 ## Prerequisites
 
 - **Node.js** `>= 20.0.0`
 - **npm**
+- **Git** (for local cloning)
 
-## Install & Build
+## Windows Local Setup (PowerShell)
+
+1. Install Node.js 20+ LTS and Git if not already installed:
+
+```powershell
+winget install OpenJS.NodeJS.LTS Git.Git
+```
+
+2. Clone, install dependencies, build, and run a CLI smoke test:
+
+```powershell
+git clone https://github.com/cc1-a/scope-cinemas-mcp.git "$env:USERPROFILE\scope-cinemas-mcp"
+cd "$env:USERPROFILE\scope-cinemas-mcp"
+npm install
+npm run build
+node dist\index.js --cli list_movies '{"status":"now_showing"}'
+```
+
+3. Add to Claude Desktop (`%APPDATA%\Claude\claude_desktop_config.json`) or Antigravity `mcp_config.json` (replace `YOUR_NAME` with your Windows username):
+
+```json
+{
+  "mcpServers": {
+    "scope-cinemas": {
+      "command": "node",
+      "args": [
+        "C:\\Users\\YOUR_NAME\\scope-cinemas-mcp\\dist\\index.js"
+      ]
+    }
+  }
+}
+```
+
+## Install & Build (macOS / Linux)
 
 ```bash
 npm install
